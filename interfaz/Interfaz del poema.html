@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Interfaz del poema</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#000}
+.menu{background:#eee;padding:6px;border-bottom:2px solid #999}
+.menu button{margin-right:10px;padding:6px 12px}
+.main{height:calc(100vh - 44px);display:flex;flex-direction:column}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #000;padding:6px}
+
+/* ================= VENTAS ================= */
+.table-zone{flex:1;background:#ffef5a;overflow-y:auto}
+
+.table-zone thead th{
+background:#fff;
+font-size:28px;
+font-weight:bold;
+}
+
+.table-zone tbody td{
+background:#ffef5a;
+font-size:28px;
+font-weight:bold;
+}
+
+.bottom{
+  background:#00b4e6;
+  display:flex;
+  padding:10px;
+  flex-shrink:0;
+  flex-wrap:wrap;
+}
+
+.left{width:45%}
+.left label{display:block;margin-top:8px}
+.left input{width:80%;font-size:18px;padding:5px}
+.buttons{margin-top:15px; display:flex; flex-wrap:wrap; gap:10px}
+.pay{background:#00cc00;font-size:20px;padding:10px 20px;border:none}
+.cancel{background:red;color:white;font-size:18px;padding:10px 20px;border:none}
+.save{background:orange;font-size:18px;padding:10px 20px;border:none}
+
+.total-zone{width:55%;text-align:right;padding-right:20px}
+.total-zone h1{font-size:48px;color:blue;margin:40px 0 0}
+
+/* ================= PRODUCTOS ================= */
+.productos-zone{flex:1;background:#fff;overflow-y:auto;padding:10px}
+
+/* ================= TICKET ================= */
+.ticket{
+    font-family: monospace;
+    background: #fff;
+    padding: 10px;
+    display: inline-block;
+    min-width: 400px;
+    white-space: pre;
+    margin: 20px auto;
+    border: 2px solid #000;
+}
+.ticket .titulo{
+    font-weight:bold; 
+    font-size:24px; 
+    text-align:center;
+    margin-bottom:10px; 
+}
+.ticket .fecha{
+    font-weight:normal;
+    text-align:center;
+    margin-bottom:10px; 
+}
+.ticket .subtitulos{
+    font-weight:bold;
+}
+.ticket .total{
+    font-weight:bold;
+    margin-top:5px;
+    text-align:right;
+}
+.ticket .linea{
+    border-top:2px solid #000; 
+    margin:5px 0;
+}
+
+/* ================= MODAL ================= */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;visibility:hidden}
+.modal.show{visibility:visible}
+.modal-content{background:#fff;padding:20px;border-radius:6px;text-align:center;width:300px}
+</style>
+</head>
+
+<body>
+
+<div class="menu">
+<button onclick="mostrar('ventas')">VENTAS</button>
+<button onclick="mostrar('productos')">PRODUCTOS</button>
+<button onclick="mostrar('ticket')">TICKET</button>
+</div>
+
+<!-- ================= VENTAS ================= -->
+<div id="ventas" class="main">
+<div class="table-zone">
+<table>
+<thead>
+<tr>
+<th>Código</th>
+<th>Nombre</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody id="lista_venta"></tbody>
+</table>
+</div>
+
+<div class="bottom">
+<div class="left">
+<label>Código</label>
+<input id="scan" oninput="autoScan()">
+
+<label>Cantidad</label>
+<input type="number" id="cantidad" value="1">
+
+<div class="buttons">
+<button class="pay" onclick="mostrarPago()">PAGAR</button>
+<button class="cancel" onclick="cancelar()">CANCELAR</button>
+<button class="save" onclick="guardarVenta()">GUARDAR VENTA</button>
+</div>
+</div>
+
+<div class="total-zone">
+<h1>TOTAL:<br>$ <span id="total">0</span></h1>
+</div>
+</div>
+</div>
+
+<!-- ================= PRODUCTOS ================= -->
+<div id="productos" class="main hidden">
+<div class="productos-zone">
+<h2>Productos</h2>
+
+<input id="pc" placeholder="Código">
+<input id="pn" placeholder="Nombre">
+<input id="pp" type="number" placeholder="Precio">
+<button onclick="guardarProducto()">Guardar</button>
+
+<table>
+<thead>
+<tr>
+<th>Código</th>
+<th>Nombre</th>
+<th>Valor</th>
+<th></th>
+</tr>
+</thead>
+<tbody id="lista_productos"></tbody>
+</table>
+</div>
+</div>
+
+<!-- ================= TICKET ================= -->
+<div id="ticket" class="main hidden" style="background:#ccc;padding:10px">
+<div id="ticketArea" class="ticket"></div>
+
+<button onclick="imprimirTicket()">IMPRIMIR</button>
+<button onclick="verHistorial()">VER HISTORIAL</button>
+<button onclick="borrarHistorial()">BORRAR HISTORIAL</button>
+
+<div id="historial" class="historial hidden"></div>
+</div>
+
+<!-- ================= MODAL ================= -->
+<div id="modalPago" class="modal">
+<div class="modal-content">
+<h2>Total a pagar</h2>
+<h1>$ <span id="totalModal">0</span></h1>
+<button onclick="cerrarPago()">Cerrar</button>
+</div>
+</div>
+
+<script>
+const money = n => Number(n).toLocaleString("es-CO");
+
+let productos = [
+{"codigo":"1232","nombre":"Porque pensamos en ti","precio":9900},
+{"codigo":"3221","nombre":"No me importaría hacer fila","precio":1100},
+{"codigo":"4827","nombre":"APROBACIÓN INMEDIATA","precio":9950},
+{"codigo":"9153","nombre":"Información y datos controlados","precio":9000},
+{"codigo":"9154","nombre":"Permítenos atenderte. Solicita el tuyo","precio":7300},
+{"codigo":"8041","nombre":"Develan mi información","precio":9500},
+{"codigo":"6395","nombre":"Aquí tienes un amigo que te presta","precio":9800},
+{"codigo":"1578","nombre":"Complicidad entre usuarios","precio":3000},
+{"codigo":"7236","nombre":"Haz más con tu dinero","precio":1200},
+{"codigo":"4902","nombre":"Libre inversión","precio":2000},
+{"codigo":"8617","nombre":"Su usuaria favorita","precio":4000},
+{"codigo":"3459","nombre":"Mi devenir tecnológico","precio":3400},
+{"codigo":"7124","nombre":"Con condiciones que se adaptan a ti","precio":8600},
+{"codigo":"5983","nombre":"Lo que siempre soñaste ser","precio":5000},
+{"codigo":"2641","nombre":"Intereses que se acomodan a tu presupuesto","precio":9700},
+{"codigo":"9307","nombre":"Invierte fácil y seguro","precio":9600},
+{"codigo":"4768","nombre":"Haz realidad tus sueños","precio":6400},
+{"codigo":"1859","nombre":"Conviértete en el cliente preferencial","precio":8100},
+{"codigo":"6420","nombre":"Estoy en desventaja","precio":6250},
+{"codigo":"7095","nombre":"El crédito que necesitas","precio":1900},
+{"codigo":"3581","nombre":"Ahorra hoy y asegura tu futuro","precio":5600},
+{"codigo":"8246","nombre":"¿Viajar? ¡Es posible!","precio":3750},
+{"codigo":"5917","nombre":"Condiciones contradictorias","precio":2900},
+{"codigo":"4372","nombre":"Te ayudamos a cumplir tus metas","precio":7400},
+{"codigo":"9064","nombre":"Con nuestras líneas de crédito flexible","precio":9200},
+{"codigo":"2689","nombre":"La tecnología me condiciona","precio":3850},
+{"codigo":"7541","nombre":"Afectos tecnológicos","precio":4150},
+{"codigo":"1836","nombre":"Invierte en lo que más te importa","precio":6650},
+{"codigo":"6928","nombre":"Sin filas ni complicaciones","precio":6700},
+{"codigo":"4159","nombre":"Términos abrumadores","precio":8300},
+{"codigo":"8703","nombre":"Consolidamos tus deudas","precio":8350},
+{"codigo":"5364","nombre":"Percepción de alienación","precio":5500},
+{"codigo":"2497","nombre":"Herencia cortocircuitada","precio":1700},
+{"codigo":"9812","nombre":"La cuenta perfecta para hacerte crecer","precio":1650},
+{"codigo":"6048","nombre":"Aumenta tu capacidad de compra","precio":2950},
+{"codigo":"3175","nombre":"No encontré los beneficios","precio":1000},
+{"codigo":"8429","nombre":"Asistencia tecnológica emocional","precio":3250},
+{"codigo":"5691","nombre":"Descubre la tranquilidad","precio":3300},
+{"codigo":"7240","nombre":"Con nuestro crédito fácil y rápido","precio":9100},
+{"codigo":"1984","nombre":"Cuerpo altamente condicionado","precio":8450},
+{"codigo":"6537","nombre":"Con un banco que siempre está contigo","precio":9350},
+{"codigo":"4072","nombre":"Por 12 meses al abrir tu cuenta hoy","precio":2600},
+{"codigo":"8915","nombre":"Sistema encriptado","precio":8900},
+{"codigo":"2648","nombre":"Flexibilidad manipulada","precio":4550},
+{"codigo":"7359","nombre":"Develó información cifrada","precio":9250},
+{"codigo":"5806","nombre":"Usuaria obsoleta","precio":2150},
+{"codigo":"9127","nombre":"Nosotros te respaldamos","precio":9650},
+{"codigo":"3465","nombre":"Protege lo que más quieres","precio":9400},
+{"codigo":"7682","nombre":"Ajeno a mi interés aspiración al","precio":3050},
+{"codigo":"1094","nombre":"Legibilidad obstaculizada","precio":3500},
+{"codigo":"6249","nombre":"¿Listo para cambiar el carro?","precio":7200},
+{"codigo":"8571","nombre":"Para que pagues menos cada mes","precio":6800},
+{"codigo":"4328","nombre":"Manipulada con cautela","precio":4950},
+{"codigo":"6903","nombre":"No tengo tranquilidad","precio":2300},
+{"codigo":"2175","nombre":"Con tasas que te sorprenderán","precio":8750},
+{"codigo":"9486","nombre":"Tu ahorro es nuestra prioridad","precio":9050},
+{"codigo":"5732","nombre":"Cuerpo cosificado por el capital","precio":8700},
+{"codigo":"8049","nombre":"Tu ahorro, tu futuro","precio":8200},
+{"codigo":"3617","nombre":"Un préstamo diseñado","precio":5400},
+{"codigo":"7264","nombre":"Para financiar mi carrera","precio":7100},
+{"codigo":"4958","nombre":"Accede a tu crédito hipotecario","precio":8950},
+{"codigo":"8312","nombre":"Para emprendedores que sueñan en crecer","precio":8850},
+{"codigo":"2670","nombre":"Rol de usuaria reducido","precio":2450},
+{"codigo":"9541","nombre":"Tasas competitivas y aprobación rápida","precio":9550},
+{"codigo":"6083","nombre":"Interactúo con sistemas automáticos","precio":4100},
+{"codigo":"1749","nombre":"Sus tasas no me sorprenden","precio":1950},
+{"codigo":"7426","nombre":"Crédito sin trámites complicados","precio":9300},
+{"codigo":"5897","nombre":"Cohesión social disonante","precio":3350},
+{"codigo":"3164","nombre":"Realmente no piensan en mí","precio":1550},
+{"codigo":"8709","nombre":"Usuaria imposible de procesar","precio":2650},
+{"codigo":"4512","nombre":"Encriptación de capital","precio":8650},
+{"codigo":"6935","nombre":"Falsa beneficiaria","precio":2850},
+{"codigo":"2286","nombre":"Inmersa en una relación desigual","precio":3600},
+{"codigo":"9174","nombre":"Usuaria truncada","precio":2250},
+{"codigo":"5640","nombre":"Enfrentada a una interfaz injusta","precio":3950},
+{"codigo":"7831","nombre":"Afectos privatizados","precio":4450},
+{"codigo":"4096","nombre":"Atada a términos de vinculación","precio":6050},
+{"codigo":"6528","nombre":"No siempre están conmigo","precio":1750},
+{"codigo":"1987","nombre":"No es fácil y rápido","precio":1850},
+{"codigo":"8453","nombre":"NO LEO LETRA PEQUEÑA","precio":5150},
+{"codigo":"5702","nombre":"Mujer computacional","precio":4300},
+{"codigo":"9368","nombre":"Clienta preferencial temporal","precio":5850},
+{"codigo":"2841","nombre":"Consumidora enteramente vinculada","precio":6550},
+{"codigo":"7195","nombre":"Sin cuotas de manejo","precio":7600},
+{"codigo":"4637","nombre":"Condiciones afectivas","precio":4700},
+{"codigo":"8052","nombre":"Intimamos tecnológicamente","precio":5250},
+{"codigo":"5974","nombre":"Solución afectiva a sus necesidades","precio":8050},
+{"codigo":"3429","nombre":"Usuaria para nada flexible","precio":2550},
+{"codigo":"6810","nombre":"¿Urgencia financiera?","precio":7350},
+{"codigo":"9276","nombre":"Develo su información","precio":9150},
+{"codigo":"1583","nombre":"Mi deber tecnológico","precio":3450},
+{"codigo":"7649","nombre":"Ahorra y asegura tu futuro","precio":8400}
+];
+
+let ventas=[],ventaActual=[],total=0,timer;
+
+function mostrar(p){["ventas","productos","ticket"].forEach(x=>document.getElementById(x).classList.add("hidden"));document.getElementById(p).classList.remove("hidden");}
+function autoScan(){clearTimeout(timer);timer=setTimeout(agregarVenta,200);}
+function agregarVenta(){
+    const p = productos.find(x => x.codigo === scan.value);
+    if(!p){ scan.value=""; return; }
+
+    for(let i=0; i < cantidad.value; i++){
+        lista_venta.innerHTML += `<tr><td>${p.codigo}</td><td>${p.nombre}</td><td>${money(p.precio)}</td></tr>`;
+        ventaActual.push(p);
+        total += p.precio;
+    }
+
+    totalSpan();
+    scan.value = "";
+    cantidad.value = 1;
+
+    const tableZone = document.querySelector('.table-zone');
+    tableZone.scrollTop = tableZone.scrollHeight;
+}
+function totalSpan(){document.getElementById("total").innerText=money(total);}
+function cancelar(){lista_venta.innerHTML="";ventaActual=[];total=0;totalSpan();}
+function mostrarPago(){if(total){totalModal.innerText=money(total);modalPago.classList.add("show");}}
+function cerrarPago(){modalPago.classList.remove("show");}
+function guardarVenta(){ventas.push({fecha:new Date().toLocaleString(),items:[...ventaActual],total});generarTicket(ventas.length-1);cancelar();}
+
+function generarTicket(i){
+    const v = ventas[i], r = {};
+    v.items.forEach(p=>{
+        if(!r[p.codigo]) r[p.codigo] = {...p, cantidad:0};
+        r[p.codigo].cantidad++;
+    });
+
+    const codigoMax = Math.max(...Object.values(r).map(p => p.codigo.length), 6);
+    const nombreMax = Math.max(...Object.values(r).map(p => p.nombre.length), 6);
+    const valorMax = Math.max(...Object.values(r).map(p => (`$${money(p.cantidad*p.precio)}`).length), 5);
+
+    const pad = (text, length) => text.padEnd(length,' ');
+
+    let html = `<div class="titulo">INTERFAZ DEL POEMA</div>`;
+    html += `<div class="fecha">${v.fecha}</div>`;
+    html += `<div class="linea"></div>`;
+    html += `<div class="subtitulos">| ${pad('CODIGO', codigoMax)} | ${pad('NOMBRE', nombreMax)} | ${pad('VALOR', valorMax)} | CANTIDAD |</div>`;
+    html += `<div class="linea"></div>`;
+
+    Object.values(r).forEach(p=>{
+        const codigo = pad(p.codigo, codigoMax);
+        const nombre = pad(p.nombre, nombreMax);
+        const valor = pad(`$${money(p.cantidad*p.precio)}`, valorMax);
+        html += `| ${codigo} | ${nombre} | ${valor} | x${p.cantidad} |\n`;
+    });
+
+    html += `<div class="linea"></div>`;
+    html += `<div class="total">TOTAL: $${money(v.total)}</div>`;
+
+    ticketArea.innerHTML = html;
+}
+
+function imprimirTicket(){
+    const w = window.open("", "ticketPrint", "width=600");
+    const style = `<style>
+    body{font-family:monospace;white-space:pre;} 
+    .titulo{font-weight:bold; font-size:24px; text-align:center; margin-bottom:10px;}
+    .fecha{text-align:center; margin-bottom:10px;}
+    .subtitulos{font-weight:bold;}
+    .total{font-weight:bold; text-align:right; margin-top:5px;}
+    .linea{border-top:2px solid #000; margin:5px 0;}
+    </style>`;
+    w.document.write(style + ticketArea.outerHTML);
+    w.document.close();
+    w.print();
+    w.close();
+}
+
+function exportarExcel(){}
+function verHistorial(){historial.innerHTML="";ventas.forEach((v,i)=>historial.innerHTML+=`<div onclick="generarTicket(${i})">${v.fecha} $${money(v.total)}</div>`);historial.classList.remove("hidden");}
+function borrarHistorial(){ventas=[];historial.innerHTML="";ticketArea.innerHTML="";}
+function guardarProducto(){productos.push({codigo:pc.value,nombre:pn.value,precio:Number(pp.value)});pc.value=pn.value=pp.value="";renderProductos();}
+function eliminarProducto(i){productos.splice(i,1);renderProductos();}
+function renderProductos(){lista_productos.innerHTML="";productos.forEach((p,i)=>lista_productos.innerHTML+=`<tr><td>${p.codigo}</td><td>${p.nombre}</td><td>${money(p.precio)}</td><td><button onclick="eliminarProducto(${i})">❌</button></td></tr>`);}
+renderProductos();
+</script>
+
+</body>
+</html>
